@@ -1,5 +1,5 @@
 # clean-vibe — Full Application Documentation
-Last updated: 2026-03-23 | v1.5.1
+Last updated: 2026-11-30 | v1.6.4
 
 This document is the authoritative reference for a new Claude session working on clean-vibe.
 Read this before touching any code.
@@ -22,7 +22,6 @@ Single `index.html`. Zero dependencies. No build step. No server.
 - **Live app:** https://triple-moon-goddess.github.io/clean-vibe/
 - **Blog:** https://triple-moon-goddess.github.io/clean-vibe/blog.html
 - **License page:** https://triple-moon-goddess.github.io/clean-vibe/license.html
-- **Cloudflare Worker proxy:** https://clean-vibe-proxy.lisa-f9c.workers.dev
 - **Owner:** Triple Moon Goddess org (Triple-Moon-Goddess on GitHub)
 - **Author:** lisa@triplemoongoddess.com
 
@@ -32,7 +31,6 @@ Single `index.html`. Zero dependencies. No build step. No server.
 
 ```
 index.html        — the entire application (HTML + CSS + JS, single file)
-worker.js         — Cloudflare Worker proxy source (must be manually deployed in CF dashboard)
 blog.html         — blog post introducing clean-vibe
 license.html      — commercial license purchase page (Stripe payment links embedded)
 LICENSE           — dual license: free non-commercial, paid commercial
@@ -52,33 +50,27 @@ google15980f07fff87d52.html  — Google Search Console verification
 
 ### Deployment
 - **GitHub Pages** serves `index.html`, `blog.html`, `license.html` from `main` branch root
-- **Cloudflare Worker** (`clean-vibe-proxy.lisa-f9c.workers.dev`) proxies all API calls
-  because GitHub Pages origin cannot make direct cross-origin requests to Anthropic or GitHub APIs
+- No proxy and no server. The browser calls the GitHub and Anthropic APIs directly (since v1.6.4).
 
-### The proxy (worker.js)
-All API calls route through the Cloudflare Worker. Two modes:
+### API calls
+Both APIs accept cross-origin browser calls, so the page talks to them itself:
 
-1. **GitHub API** — triggered by `?target=github&path=/repos/...`
-   - Forwards GET and PUT requests to `api.github.com`
-   - Passes through the `Authorization: token ...` header
+1. **GitHub API** — `GITHUB_API + path` (`https://api.github.com/repos/...`)
+   - Sends the `Authorization: token ...` header
    - Used for: file tree fetch, file content fetch, `.clean-vibe-ignore` read/write
 
-2. **Anthropic API** — POST requests without `?target=github`
-   - Forwards to `https://api.anthropic.com/v1/messages`
-   - Passes through `x-api-key` and `anthropic-version` headers
+2. **Anthropic API** — POST to `ANTHROPIC_API` (`https://api.anthropic.com/v1/messages`)
+   - Sends `x-api-key`, `anthropic-version` and `anthropic-dangerous-direct-browser-access: true`
+     (Anthropic rejects browser calls without that last header)
 
-CORS headers allow `*` origin with `Access-Control-Allow-Headers: *`.
-
-**CRITICAL:** `worker.js` in the repo is the source. But Cloudflare does NOT auto-deploy
-from GitHub. Any change to `worker.js` must ALSO be manually pasted into the Cloudflare
-dashboard at https://dash.cloudflare.com → Workers & Pages → `clean-vibe-proxy` → Edit code → Deploy.
+The GitHub token and Claude key go only to those two APIs. Until v1.6.3 every call went
+through a Cloudflare Worker proxy (`worker.js`); it was removed in v1.6.4. Do not add a proxy back.
 
 ### Data flow
 ```
 Browser (GitHub Pages)
-  → Cloudflare Worker proxy
-    → GitHub API (file tree, file content, .clean-vibe-ignore)
-    → Anthropic API (Claude Haiku + Sonnet)
+  → GitHub API (file tree, file content, .clean-vibe-ignore)
+  → Anthropic API (Claude Haiku + Sonnet)
   ← Results stored in browser memory (S.results, S.sonnetResults)
   ← Scan results persisted to localStorage
   ← False positives / ignores persisted to .clean-vibe-ignore in the scanned repo
@@ -233,7 +225,7 @@ Version format: MAJOR.MINOR.PATCH
 - MINOR: new features
 - MAJOR: breaking changes
 
-Current version: **1.5.1**
+Current version: **1.6.4**
 
 ---
 
@@ -258,10 +250,9 @@ GitHub Pages auto-deploys from `main` branch root (~1-2 min after push).
 - `<script>` count = 1
 - `id="phase-connect"` count = 1
 - `<div class="app">` count = 1
-- `const PROXY` count = 1 (must be TOP-LEVEL, not inside a function)
+- `const GITHUB_API` count = 1 and `const ANTHROPIC_API` count = 1 (must be TOP-LEVEL, not inside a function)
+- `PROXY` and `workers.dev` count = 0
 - `const VERSION` count = 1
-
-**Cloudflare Worker** must be manually redeployed after any `worker.js` change.
 
 ---
 
@@ -270,7 +261,7 @@ GitHub Pages auto-deploys from `main` branch root (~1-2 min after push).
 No open issues. All previously documented issues have been resolved:
 
 - **favicon 404** — fixed in v1.4.5: `favicon.ico` added to repo root (16×16, ✦ star, `#4f8ef7`)
-- **CORS on GitHub API calls** — fixed: Cloudflare Worker redeployed, GET/PUT/POST all return `Access-Control-Allow-Origin: *`
+- **CORS on GitHub API calls** — no longer applies: the proxy was removed in v1.6.4 and the APIs are called directly
 - **`buildFalsePositiveContext` undefined** — fixed in v1.4.7: function added
 - **dismissals lost on reload** — fixed in v1.4.8: `persist()` now saves `dismissed` + `ignoredFiles`
 - **`loadIgnoreFile` wipes state on error** — fixed in v1.4.8: state only replaced after confirmed successful fetch
@@ -318,6 +309,5 @@ Repo ID for workflow API calls: `1149369458` (not used by clean-vibe itself, but
 - **Never** inject content into HTML tags (the corruptions in this session came from bad str_replace)
 - **Never** assume the local `/home/claude/clean-vibe/` files are current — always fetch from GitHub
 - **Never** forget to update ALL FIVE version locations on a bump
-- **Never** push worker.js changes without also updating the Cloudflare dashboard manually
 - **Never** use `sed` or simple string operations on the HTML — the file has complex nested JS strings
   Use Python with explicit line-number surgery or full file replacement instead
