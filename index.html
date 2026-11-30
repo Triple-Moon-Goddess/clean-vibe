@@ -225,7 +225,7 @@
       <div class="logo">✦</div>
       <div>
         <div class="brand">clean<span>-vibe</span></div>
-        <div style="font-family:var(--mono);font-size:11px;color:var(--text3);margin-top:2px;">v1.6.3</div>
+        <div style="font-family:var(--mono);font-size:11px;color:var(--text3);margin-top:2px;">v1.6.4</div>
       </div>
     </div>
     <div class="header-links">
@@ -376,8 +376,9 @@
 <script>
 // ─── Constants ───────────────────────────────────────────────────────────────
 
-const PROXY = 'https://clean-vibe-proxy.lisa-f9c.workers.dev';
-const VERSION = '1.6.3';
+const GITHUB_API = 'https://api.github.com';
+const ANTHROPIC_API = 'https://api.anthropic.com/v1/messages';
+const VERSION = '1.6.4';
 
 const SKIP_PATTERNS = [
   /node_modules/, /\.min\.js$/, /dist\//, /build\//, /\.lock$/,
@@ -484,10 +485,9 @@ function goReport() { renderReportView(); showPhase('report'); }
 // ─── GitHub API ───────────────────────────────────────────────────────────────
 
 async function ghGet(path) {
-  const proxyUrl = PROXY + '?target=github&path=' + encodeURIComponent(path);
   let res;
   try {
-    res = await fetch(proxyUrl, {
+    res = await fetch(GITHUB_API + path, {
       headers: { Authorization: 'token ' + S.token, Accept: 'application/vnd.github.v3+json' }
     });
   } catch(e) {
@@ -561,7 +561,7 @@ async function saveIgnoreFile() {
   if (sha) payload.sha = sha;
 
   const ghPath = `/repos/${S.repo}/contents/.clean-vibe-ignore`;
-  const res = await fetch(PROXY + '?target=github&path=' + encodeURIComponent(ghPath), {
+  const res = await fetch(GITHUB_API + ghPath, {
     method: 'PUT',
     headers: { Authorization: 'token ' + S.token, 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
@@ -855,12 +855,13 @@ function buildFalsePositiveContext(filePath) {
 async function callClaude(system, userMsg, model) {
   let res;
   try {
-    res = await fetch(PROXY, {
+    res = await fetch(ANTHROPIC_API, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'x-api-key': S.claudeKey,
-        'anthropic-version': '2023-06-01'
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
       },
       body: JSON.stringify({
         model,

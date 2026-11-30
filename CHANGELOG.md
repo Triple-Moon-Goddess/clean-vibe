@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.6.4] — 2026-11-30
+
+### Changed
+- GitHub and Claude API calls now go straight from the browser to `api.github.com` and `api.anthropic.com`. The Cloudflare Worker proxy is no longer used, so GitHub tokens and Claude API keys no longer pass through a third service. Both APIs accept cross-origin browser calls; the Claude call sends the `anthropic-dangerous-direct-browser-access` header that Anthropic requires for this.
+
+### Removed
+- `worker.js` (the Cloudflare Worker proxy source) and the `PROXY` constant.
+
 ## [1.6.3] — 2026-03-29
 
 ### Fixed
